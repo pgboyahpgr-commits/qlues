@@ -1,1 +1,124 @@
 @import "tailwindcss";
+@import "@xterm/xterm/css/xterm.css";
+
+@theme {
+  --color-bg0: #07090e;
+  --color-bg1: #0b0f16;
+  --color-bg2: #10161f;
+  --color-bg3: #151d29;
+  --color-bg4: #1b2534;
+  --color-line: #1d2634;
+  --color-line2: #2b3850;
+  --color-ink: #dce5f1;
+  --color-ink2: #8fa1b9;
+  --color-ink3: #5b6a82;
+  --color-acc: #35d0ba;
+  --color-accdim: #1d8f80;
+  --color-amb: #f5b84c;
+  --color-rose: #f27080;
+  --color-sky: #6fb3ff;
+  --color-vio: #b48cff;
+  --color-lime: #a9cd7d;
+
+  --font-display: "Space Grotesk", ui-sans-serif, sans-serif;
+  --font-body: "IBM Plex Sans", ui-sans-serif, sans-serif;
+  --font-mono: "JetBrains Mono", ui-monospace, monospace;
+}
+
+:root {
+  color-scheme: dark;
+}
+
+html, body {
+  background: var(--color-bg0);
+  color: var(--color-ink);
+  font-family: var(--font-body);
+  overscroll-behavior: none;
+}
+
+::selection { background: rgba(53, 208, 186, 0.28); }
+
+/* ---------- scrollbars ---------- */
+* { scrollbar-width: thin; scrollbar-color: #26334a transparent; }
+*::-webkit-scrollbar { width: 9px; height: 9px; }
+*::-webkit-scrollbar-thumb { background: #26334a; border-radius: 8px; border: 2px solid transparent; background-clip: content-box; }
+*::-webkit-scrollbar-thumb:hover { background: #35486b; background-clip: content-box; border: 2px solid transparent; }
+*::-webkit-scrollbar-corner { background: transparent; }
+
+/* ---------- ambient workspace glow ---------- */
+.ambient {
+  position: relative;
+  isolation: isolate;
+}
+.ambient::before {
+  content: "";
+  position: absolute;
+  inset: 0;
+  z-index: -1;
+  pointer-events: none;
+  background:
+    radial-gradient(900px 420px at 12% -8%, rgba(53, 208, 186, 0.075), transparent 62%),
+    radial-gradient(760px 420px at 96% 108%, rgba(245, 184, 76, 0.055), transparent 60%),
+    radial-gradient(520px 300px at 78% -6%, rgba(111, 179, 255, 0.05), transparent 60%);
+}
+.gridlines {
+  background-image:
+    linear-gradient(rgba(140, 165, 200, 0.035) 1px, transparent 1px),
+    linear-gradient(90deg, rgba(140, 165, 200, 0.035) 1px, transparent 1px);
+  background-size: 34px 34px;
+}
+
+/* ---------- motion ---------- */
+@keyframes q-fade-up { from { opacity: 0; transform: translateY(7px); } to { opacity: 1; transform: none; } }
+@keyframes q-fade { from { opacity: 0; } to { opacity: 1; } }
+@keyframes q-pop { from { opacity: 0; transform: scale(0.96) translateY(4px); } to { opacity: 1; transform: none; } }
+@keyframes q-blink { 0%, 55% { opacity: 1; } 56%, 100% { opacity: 0; } }
+@keyframes q-pulse { 0%, 100% { opacity: 0.45; } 50% { opacity: 1; } }
+@keyframes q-slide-r { from { opacity: 0; transform: translateX(14px); } to { opacity: 1; transform: none; } }
+@keyframes q-shimmer { from { background-position: -300px 0; } to { background-position: 300px 0; } }
+@keyframes q-scan { from { transform: translateY(-100%); } to { transform: translateY(340%); } }
+
+.anim-up { animation: q-fade-up 0.28s cubic-bezier(0.2, 0.7, 0.3, 1) both; }
+.anim-fade { animation: q-fade 0.25s ease both; }
+.anim-pop { animation: q-pop 0.22s cubic-bezier(0.2, 0.7, 0.3, 1) both; }
+.anim-slide-r { animation: q-slide-r 0.28s cubic-bezier(0.2, 0.7, 0.3, 1) both; }
+.caret-blink { animation: q-blink 1.05s steps(1) infinite; }
+.pulse-dot { animation: q-pulse 1.6s ease-in-out infinite; }
+.shimmer {
+  background: linear-gradient(90deg, rgba(140,165,200,0.06) 25%, rgba(140,165,200,0.16) 50%, rgba(140,165,200,0.06) 75%);
+  background-size: 600px 100%;
+  animation: q-shimmer 1.4s linear infinite;
+}
+
+/* ---------- micro-interactions ---------- */
+.hoverable { transition: background-color 0.15s ease, color 0.15s ease, border-color 0.15s ease, transform 0.15s ease, box-shadow 0.2s ease; }
+.hoverable:hover { background: var(--color-bg3); }
+.lift { transition: transform 0.18s ease, box-shadow 0.25s ease, border-color 0.18s ease; }
+.lift:hover { transform: translateY(-1px); box-shadow: 0 8px 24px -10px rgba(0, 0, 0, 0.65); }
+.press:active { transform: scale(0.97); }
+
+/* ---------- terminal ---------- */
+.xterm { padding: 10px 4px 10px 12px; font-family: var(--font-mono); }
+.xterm-viewport { scrollbar-width: thin; }
+
+/* ---------- monaco polish ---------- */
+.monaco-editor .margin { background: var(--color-bg1) !important; }
+.monaco-editor, .monaco-editor .overflow-guard { border-radius: 0; }
+
+/* ---------- misc ---------- */
+kbd {
+  font-family: var(--font-mono);
+  font-size: 10.5px;
+  padding: 2px 5px;
+  border-radius: 5px;
+  border: 1px solid var(--color-line2);
+  border-bottom-width: 2px;
+  background: var(--color-bg3);
+  color: var(--color-ink2);
+}
+input, textarea, select, button { font-family: inherit; }
+input:focus-visible, textarea:focus-visible, select:focus-visible, button:focus-visible {
+  outline: 1.5px solid rgba(53, 208, 186, 0.55);
+  outline-offset: 1px;
+}
+.divider-v { width: 1px; background: var(--color-line); }
