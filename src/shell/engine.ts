@@ -18,22 +18,34 @@ import type { setFileData as SetFileDataT, getFileData as GetFileDataT, setCwd a
 type ConchModule = { Shell: typeof ConchShellType };
 type ConchVfs = { setFileData: typeof SetFileDataT; getFileData: typeof GetFileDataT; setCwd: typeof SetCwdT };
 
-const CDN_SOURCES = [
-  "https://esm.sh/@bsull/conch@0.1.1",
-  "https://cdn.jsdelivr.net/npm/@bsull/conch@0.1.1/+esm",
+// jsdelivr's +esm bundler honors the "browser" condition of the WASI shim, so
+// the shell component runs on pure browser JS. (esm.sh resolved the Node
+// condition and threw "[unenv] fs.readFile is not implemented yet" — dropped.)
+const WASM_SOURCES = [
+  {
+    shell: "https://cdn.jsdelivr.net/npm/@bsull/conch@0.1.1/+esm",
+    vfs: "https://cdn.jsdelivr.net/npm/@bsull/conch@0.1.1/vfs/+esm",
+  },
+  {
+    shell: "https://esm.run/@bsull/conch@0.1.1",
+    vfs: "https://esm.run/@bsull/conch@0.1.1/vfs",
+  },
 ];
 
 async function loadConch(): Promise<{ conch: ConchModule; vfs: ConchVfs }> {
   let lastErr: unknown = null;
-  for (const base of CDN_SOURCES) {
+  for (const src of WASM_SOURCES) {
     try {
-      const conch = (await import(/* @vite-ignore */ base)) as unknown as ConchModule;
-      const vfs = (await import(/* @vite-ignore */ base + "/vfs")) as unknown as ConchVfs;
+      const mod = (await import(/* @vite-ignore */ src.shell)) as unknown as
+        ConchModule & { default?: ConchModule; vfs?: ConchVfs };
+      const conch = mod?.Shell ? mod : (mod?.default ?? ({} as ConchModule));
+      let vfs = mod?.vfs;
+      if (!vfs?.setFileData) vfs = (await import(/* @vite-ignore */ src.vfs)) as unknown as ConchVfs;
       if (!conch?.Shell || !vfs?.setFileData) throw new Error("malformed module");
       return { conch, vfs };
     } catch (e) { lastErr = e; }
   }
-  throw lastErr ?? new Error("no CDN reachable");
+  throw lastErr ?? new Error("wasm shell CDN unreachable — QSH fallback engaged");
 }
 
 let active: ShellEngine | null = null;
@@ -165,7 +177,11 @@ async function createWasmEngine(host: ShellHost): Promise<ShellEngine | null> {
 const joinSafe = (a: string, b: string) => norm([a, b].filter(Boolean).join("/"));
 
 export async function createTerminalEngine(host: ShellHost): Promise<ShellEngine> {
-  const wasm = await createWasmEngine(host);
+  // hard deadline: the terminal must be usable quickly even on slow networks
+  const wasm = await Promise.race([
+    createWasmEngine(host),
+    new Promise<null>((resolve) => setTimeout(() => resolve(null), 9000)),
+  ]);
   if (wasm) {
     // make sure the wasm fs starts from the current workspace
     wasm.beforeRun?.(host.getNodes());

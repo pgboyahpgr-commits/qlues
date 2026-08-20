@@ -26,11 +26,19 @@ const crashBox = (title: string, detail: string) => {
     "</div>";
 };
 
-window.addEventListener("error", (e) =>
-  crashBox("Uncaught error", (e.error?.stack || e.message || "unknown") + "\n\nat " + (e.filename ?? "?") + ":" + (e.lineno ?? "?"))
-);
-window.addEventListener("unhandledrejection", (e) =>
-  crashBox("Unhandled promise rejection", String((e.reason as Error)?.stack || e.reason || "unknown"))
-);
+// The WASM shell loads best-effort from a CDN; its transient failures are
+// handled in-app (QSH fallback) and must never take over the screen.
+const BENIGN = /unenv|not implemented yet|esm\.sh|jsdelivr|esm\.run|conch|wasm shell/i;
+
+window.addEventListener("error", (e) => {
+  const detail = (e.error?.stack || e.message || "unknown") + "\n\nat " + (e.filename ?? "?") + ":" + (e.lineno ?? "?");
+  if (BENIGN.test(detail)) { console.warn("[qlues] optional wasm shell skipped:", e.message); return; }
+  crashBox("Uncaught error", detail);
+});
+window.addEventListener("unhandledrejection", (e) => {
+  const detail = String((e.reason as Error)?.stack || e.reason || "unknown");
+  if (BENIGN.test(detail)) { console.warn("[qlues] optional wasm shell skipped:", detail.slice(0, 180)); return; }
+  crashBox("Unhandled promise rejection", detail);
+});
 
 export {};

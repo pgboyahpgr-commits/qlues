@@ -87,6 +87,7 @@ function TerminalView({ visible }: { visible: boolean }) {
 
     let disposed = false;
     const ddHolder: { d: { dispose: () => void } | null } = { d: null };
+    term.write(DIM + "booting shell engine…" + RST + "\r\n");
 
     (async () => {
       const host = makeHost();

@@ -121,8 +121,13 @@ export const useStore = create<State>((set, get) => ({
   hydrate: () => {
     const stored = loadFS();
     const nodes = stored ?? seedWorkspace();
-    if (!stored) scheduleSave(nodes);
-    set({ nodes, fsVersion: 1, fsSource: "init" });
+    if (!stored) {
+      scheduleSave(nodes);
+      // first visit: land on the workspace guide so the editor is alive immediately
+      set({ nodes, fsVersion: 1, fsSource: "init", tabs: ["README.md"], active: "README.md" });
+    } else {
+      set({ nodes, fsVersion: 1, fsSource: "init" });
+    }
   },
 
   mutate: (fn, source = "user") =>
