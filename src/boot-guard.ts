@@ -26,9 +26,11 @@ const crashBox = (title: string, detail: string) => {
     "</div>";
 };
 
-// The WASM shell loads best-effort from a CDN; its transient failures are
-// handled in-app (QSH fallback) and must never take over the screen.
-const BENIGN = /unenv|not implemented yet|esm\.sh|jsdelivr|esm\.run|conch|wasm shell/i;
+// Noise that the sandboxed preview produces but the app already handles:
+//  · Vite's HMR client cannot open its WebSocket through the preview proxy
+//  · the WASM shell loads best-effort from a CDN (QSH fallback covers it)
+const BENIGN =
+  /unenv|not implemented yet|esm\.sh|jsdelivr|esm\.run|conch|wasm shell|websocket|@vite\/client|HMR|hot update|ResizeObserver loop/i;
 
 window.addEventListener("error", (e) => {
   const detail = (e.error?.stack || e.message || "unknown") + "\n\nat " + (e.filename ?? "?") + ":" + (e.lineno ?? "?");
