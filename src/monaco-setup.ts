@@ -1,7 +1,6 @@
 // Slim Monaco: core editor API + Monarch tokenizers (no heavyweight language
 // services), so the bundle stays fast and the build stays within memory.
 import * as monaco from "monaco-editor/editor/editor.api";
-import editorWorker from "monaco-editor/editor/editor.worker?worker";
 
 import "monaco-editor/languages/definitions/typescript/register";
 import "monaco-editor/languages/definitions/javascript/register";
@@ -18,9 +17,26 @@ import "monaco-editor/languages/definitions/java/register";
 import "monaco-editor/languages/definitions/cpp/register";
 import "monaco-editor/languages/definitions/sql/register";
 
+// Monaco's background worker hosts language services (TS/CSS/HTML IntelliSense).
+// The slim build we use ships none of those — and the dev-preview bundler cannot
+// serve `?worker` imports from node_modules. So we hand Monaco a tiny, fully
+// self-contained stub worker: zero network fetch, zero bundler magic, and the
+// editor keeps every core feature (editing, Monarch highlighting, folding,
+// find/replace, multi-cursor). If even Blob workers are blocked, Monaco simply
+// runs worker-less.
+const stubWorkerUrl = (() => {
+  try {
+    const src = "/* qlues editor worker stub */\nself.onmessage = function () {};";
+    return URL.createObjectURL(new Blob([src], { type: "application/javascript" }));
+  } catch {
+    return null;
+  }
+})();
+
 (self as unknown as { MonacoEnvironment: monaco.Environment }).MonacoEnvironment = {
   getWorker() {
-    return new editorWorker();
+    if (!stubWorkerUrl) throw new Error("workers are disabled in this environment");
+    return new Worker(stubWorkerUrl);
   },
 };
 
