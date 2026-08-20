@@ -1,6 +1,6 @@
 import { useEffect, useMemo, useRef, useState } from "react";
 import { useStore } from "../store";
-import { monaco, EDITOR_OPTIONS, langFor } from "../monaco-setup";
+import { monaco, EDITOR_OPTIONS, langFor, safeCreateModel } from "../monaco-setup";
 import { Icon, FILE_COLORS } from "./icons";
 import { Modal, IconBtn } from "./bits";
 import { basename, ext, display } from "../lib/fs";
@@ -26,22 +26,31 @@ export function EditorArea() {
   const models = useRef(new Map<string, monaco.editor.ITextModel>());
   const listeners = useRef(new Map<string, monaco.IDisposable>());
   const suppress = useRef(false);
+  const [editorError, setEditorError] = useState<string | null>(null);
 
   // create editor once
   useEffect(() => {
     if (!hostRef.current || edRef.current) return;
-    const ed = monaco.editor.create(hostRef.current, { ...EDITOR_OPTIONS, model: undefined });
+    let ed: EditorT;
+    try {
+      ed = monaco.editor.create(hostRef.current, { ...EDITOR_OPTIONS, model: undefined });
+    } catch (e) {
+      console.error("[qlues] monaco failed to boot", e);
+      setEditorError(String((e as Error)?.message ?? e));
+      return;
+    }
     edRef.current = ed;
-    const ro = new ResizeObserver(() => ed.layout());
-    ro.observe(hostRef.current);
-    return () => { ro.disconnect(); ed.dispose(); edRef.current = null; };
+    const host = hostRef.current;
+    const ro = new ResizeObserver(() => { try { ed.layout(); } catch { /* detached */ } });
+    ro.observe(host);
+    return () => { ro.disconnect(); try { ed.dispose(); } catch { /* noop */ } edRef.current = null; };
   }, []);
 
   const getOrCreateModel = (path: string) => {
     let m = models.current.get(path);
     if (m) return m;
     const content = nodes[path]?.t === "f" ? nodes[path].c : "";
-    m = monaco.editor.createModel(content, langFor(path), monaco.Uri.parse("qlues:///" + path));
+    m = safeCreateModel(content, langFor(path), monaco.Uri.parse("qlues:///" + path));
     models.current.set(path, m);
     listeners.current.set(
       path,
@@ -171,7 +180,24 @@ export function EditorArea() {
       {/* editor / welcome */}
       <div className="flex-1 min-h-0 relative ambient">
         <div ref={hostRef} className={"absolute inset-0 " + (active ? "" : "invisible")} />
-        {!active && <Welcome />}
+        {editorError ? (
+          <div className="absolute inset-0 grid place-items-center">
+            <div className="max-w-[420px] rounded-xl border border-rose/40 bg-bg2 p-5 anim-up">
+              <div className="flex items-center gap-2 text-rose font-display font-semibold text-[13.5px] mb-2">
+                <Icon name="alert" size={15} /> Editor engine failed to boot
+              </div>
+              <p className="text-[12.5px] text-ink2 leading-relaxed font-mono break-all">{editorError}</p>
+              <button
+                onClick={() => location.reload()}
+                className="press mt-3 px-3.5 py-1.5 rounded-lg bg-acc text-bg0 font-display font-semibold text-[12px] cursor-pointer"
+              >
+                Reload Qlues
+              </button>
+            </div>
+          </div>
+        ) : (
+          !active && <Welcome />
+        )}
       </div>
 
       {paletteOpen && <Palette kind={paletteOpen} />}

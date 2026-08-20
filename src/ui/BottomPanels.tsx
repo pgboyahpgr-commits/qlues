@@ -51,10 +51,13 @@ function TerminalView({ visible }: { visible: boolean }) {
   const fitRef = useRef<FitAddon | null>(null);
   const engineRef = useRef<ShellEngine | null>(null);
   const [ready, setReady] = useState(false);
+  const [termError, setTermError] = useState<string | null>(null);
 
   useEffect(() => {
     if (!hostRef.current || termRef.current) return;
-    const term = new Terminal({
+    let term: Terminal;
+    try {
+      term = new Terminal({
       fontFamily: "'JetBrains Mono', monospace",
       fontSize: 12.5,
       lineHeight: 1.35,
@@ -72,10 +75,13 @@ function TerminalView({ visible }: { visible: boolean }) {
         brightCyan: "#35d0ba", brightWhite: "#ffffff",
       },
     });
+    } catch (e) {
+      console.error("[qlues] xterm failed to boot", e);
+      setTermError(String((e as Error)?.message ?? e));
+      return;
+    }
     const fit = new FitAddon();
-    term.loadAddon(fit);
-    term.open(hostRef.current);
-    fit.fit();
+    try { term.loadAddon(fit); term.open(hostRef.current); fit.fit(); } catch { /* size not ready yet */ }
     termRef.current = term;
     fitRef.current = fit;
 
@@ -220,6 +226,16 @@ function TerminalView({ visible }: { visible: boolean }) {
     if (visible) setTimeout(() => { try { fitRef.current?.fit(); } catch { /* noop */ } termRef.current?.focus(); }, 30);
   }, [visible]);
 
+  if (termError) {
+    return (
+      <div className="absolute inset-0 grid place-items-center px-6">
+        <div className="max-w-[380px] text-center anim-up">
+          <div className="text-rose font-display font-semibold text-[13px] mb-1.5">Terminal renderer unavailable</div>
+          <p className="text-[11.5px] font-mono text-ink3 break-all">{termError}</p>
+        </div>
+      </div>
+    );
+  }
   return <div ref={hostRef} className={"absolute inset-0 overflow-hidden " + (ready ? "" : "")} />;
 }
 

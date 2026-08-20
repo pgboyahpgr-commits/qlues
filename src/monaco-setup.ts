@@ -4,7 +4,9 @@ import * as monaco from "monaco-editor/editor/editor.api";
 import editorWorker from "monaco-editor/editor/editor.worker?worker";
 
 import "monaco-editor/languages/definitions/typescript/register";
+import "monaco-editor/languages/definitions/javascript/register";
 import "monaco-editor/languages/definitions/css/register";
+import "monaco-editor/languages/definitions/xml/register";
 import "monaco-editor/languages/definitions/html/register";
 import "monaco-editor/languages/definitions/markdown/register";
 import "monaco-editor/languages/definitions/python/register";
@@ -67,6 +69,38 @@ monaco.editor.defineTheme("qlues-dark", {
     "editorWarning.foreground": "#f5b84c",
   },
 });
+
+// languages the slim build does not ship definitions for — register manually
+// so createModel() can never throw on an unknown language id
+const ensureLang = (id: string, monarch?: Record<string, unknown>) => {
+  try {
+    if (!monaco.languages.getLanguages().some((l) => l.id === id)) monaco.languages.register({ id });
+    if (monarch) monaco.languages.setMonarchTokensProvider(id, monarch as never);
+  } catch (e) {
+    console.warn("[qlues] language registration skipped:", id, e);
+  }
+};
+ensureLang("plaintext");
+ensureLang("json", {
+  tokenizer: {
+    root: [
+      [/"(?:[^"\\]|\\.)*"(?=\s*:)/, "attribute.name"],
+      [/"(?:[^"\\]|\\.)*"/, "string"],
+      [/-?\d+(\.\d+)?([eE][+-]?\d+)?/, "number"],
+      [/\b(?:true|false|null)\b/, "keyword"],
+      [/[{}[\]]/, "delimiter.bracket"],
+      [/,|:/, "delimiter"],
+    ],
+  },
+});
+
+export const safeCreateModel = (content: string, lang: string, uri: monaco.Uri): monaco.editor.ITextModel => {
+  try {
+    return monaco.editor.createModel(content, lang, uri);
+  } catch {
+    return monaco.editor.createModel(content, "plaintext", uri);
+  }
+};
 
 const LANG_BY_EXT: Record<string, string> = {
   ts: "typescript", tsx: "typescript", js: "javascript", jsx: "javascript",
