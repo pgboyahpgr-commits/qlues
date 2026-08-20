@@ -332,8 +332,9 @@ export function runCoreAgent(ctx: Ctx, text: string): CoreResult {
 
   // delete
   const del = /(?:delete|remove|rm)\s+(?:file\s+)?["'`]?([\w./-]+)["'`]?/.exec(t);
-  if (del && /delete|remove|^rm\b/.test(t)) {
-    const path = del[1].replace(/^\//, "");
+  const delPath = del?.[1].replace(/^\//, "") ?? "";
+  if (del && (delPath.includes(".") || delPath.includes("/") || ctx.nodes[delPath])) {
+    const path = delPath;
     if (readFile(ctx.nodes, path) != null || ctx.nodes[path]) {
       actions.push({ type: "delete", path });
       return { text: `Deleted \`/${path}\` from the workspace.`, actions };
@@ -342,7 +343,7 @@ export function runCoreAgent(ctx: Ctx, text: string): CoreResult {
   }
 
   // run command
-  const runM = /(?:^|\s)(?:run|execute|try)\s+["'`]?([^\n"']+)["'`]?$/.exec(t);
+  const runM = /^(?:please\s+)?(?:run|execute)\s+["'`]?([^\n"']+)["'`]?$/.exec(t);
   if (runM) {
     actions.push({ type: "run", cmd: runM[1].trim() });
     return { text: `Running \`${runM[1].trim()}\` in the terminal engine:`, actions };

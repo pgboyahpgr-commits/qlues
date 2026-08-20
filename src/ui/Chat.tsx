@@ -6,6 +6,7 @@ import { Markdown } from "../lib/md";
 import { Action, Ctx, resolveAgent, runCoreAgent, streamRemote, parseActions, describeAction } from "../lib/ai";
 import { CATEGORIES, AUTO_ID, AGENT_COUNT } from "../lib/agents";
 import { diffStats } from "../lib/diff";
+import { overlayNodes } from "./buffers";
 
 const sleep = (ms: number) => new Promise((r) => setTimeout(r, ms));
 
@@ -51,7 +52,7 @@ export function Chat() {
     stopFlag.current = false;
 
     const ctx: Ctx = {
-      mode: st.mode, agent, nodes: st.nodes, activeFile: st.active, settings: st.settings,
+      mode: st.mode, agent, nodes: overlayNodes(st.nodes), activeFile: st.active, settings: st.settings,
       history: st.messages.filter((m) => !m.streaming && m.text).slice(-10).map((m) => ({ role: m.role, content: m.text })),
     };
 

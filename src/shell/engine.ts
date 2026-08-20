@@ -8,6 +8,34 @@
 import { Nodes, norm, dirname, basename, isDir, children } from "../lib/fs";
 import { createQsh, ShellEngine, ShellHost } from "./qsh";
 
+// The conch shell module (WebAssembly + component-model bindings) uses
+// top-level await, so we load it at runtime from an ESM CDN instead of
+// bundling it — the transpiler never touches it, and the base64-embedded
+// wasm boots straight in the browser. Types come from the npm package.
+import type { Shell as ConchShellType } from "@bsull/conch";
+import type { setFileData as SetFileDataT, getFileData as GetFileDataT, setCwd as SetCwdT } from "@bsull/conch/vfs";
+
+type ConchModule = { Shell: typeof ConchShellType };
+type ConchVfs = { setFileData: typeof SetFileDataT; getFileData: typeof GetFileDataT; setCwd: typeof SetCwdT };
+
+const CDN_SOURCES = [
+  "https://esm.sh/@bsull/conch@0.1.1",
+  "https://cdn.jsdelivr.net/npm/@bsull/conch@0.1.1/+esm",
+];
+
+async function loadConch(): Promise<{ conch: ConchModule; vfs: ConchVfs }> {
+  let lastErr: unknown = null;
+  for (const base of CDN_SOURCES) {
+    try {
+      const conch = (await import(/* @vite-ignore */ base)) as unknown as ConchModule;
+      const vfs = (await import(/* @vite-ignore */ base + "/vfs")) as unknown as ConchVfs;
+      if (!conch?.Shell || !vfs?.setFileData) throw new Error("malformed module");
+      return { conch, vfs };
+    } catch (e) { lastErr = e; }
+  }
+  throw lastErr ?? new Error("no CDN reachable");
+}
+
 let active: ShellEngine | null = null;
 export const getActiveEngine = () => active;
 
@@ -68,16 +96,14 @@ function vfsToNodes(json: string): Nodes | null {
 
 async function createWasmEngine(host: ShellHost): Promise<ShellEngine | null> {
   try {
-    const boot = new Promise<void>((resolve, reject) => {
-      const t = setTimeout(() => reject(new Error("wasm boot timeout")), 9000);
-      import("@bsull/conch")
-        .then(() => { clearTimeout(t); resolve(); })
+    const boot = new Promise<{ conch: ConchModule; vfs: ConchVfs }>((resolve, reject) => {
+      const t = setTimeout(() => reject(new Error("wasm boot timeout")), 15000);
+      loadConch()
+        .then((m) => { clearTimeout(t); resolve(m); })
         .catch((e) => { clearTimeout(t); reject(e); });
     });
-    await boot;
-    const conch = await import("@bsull/conch");
-    const vfs = await import("@bsull/conch/vfs");
-    const Shell = conch.Shell ?? (conch as unknown as { default?: { Shell?: typeof conch.Shell } }).default?.Shell;
+    const { conch, vfs } = await boot;
+    const Shell = conch.Shell;
     if (!Shell || !vfs?.setFileData) throw new Error("conch API not found");
 
     vfs.setFileData(nodesToVfs(host.getNodes()) as never);

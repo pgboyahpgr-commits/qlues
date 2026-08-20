@@ -4,6 +4,7 @@ import { monaco, EDITOR_OPTIONS, langFor } from "../monaco-setup";
 import { Icon, FILE_COLORS } from "./icons";
 import { Modal, IconBtn } from "./bits";
 import { basename, ext, display } from "../lib/fs";
+import { bufferGetters } from "./buffers";
 
 type EditorT = monaco.editor.IStandaloneCodeEditor;
 
@@ -48,6 +49,7 @@ export function EditorArea() {
         if (!suppress.current) markDirty(path, true);
       })
     );
+    bufferGetters.set(path, () => models.current.get(path)?.getValue() ?? null);
     return m;
   };
 
@@ -73,6 +75,7 @@ export function EditorArea() {
       if (!node || node.t !== "f") {
         listeners.current.get(path)?.dispose();
         listeners.current.delete(path);
+        bufferGetters.delete(path);
         model.dispose();
         models.current.delete(path);
         continue;
@@ -121,6 +124,7 @@ export function EditorArea() {
     }
     listeners.current.get(path)?.dispose();
     listeners.current.delete(path);
+    bufferGetters.delete(path);
     models.current.get(path)?.dispose();
     models.current.delete(path);
     closeTab(path);

@@ -1,5 +1,6 @@
 import { useEffect, useMemo, useRef, useState } from "react";
 import { Terminal } from "@xterm/xterm";
+import "@xterm/xterm/css/xterm.css";
 import { FitAddon } from "@xterm/addon-fit";
 import { useStore } from "../store";
 import { Icon } from "./icons";
@@ -8,6 +9,7 @@ import { createTerminalEngine, forceFallback } from "../shell/engine";
 import { ShellEngine, ShellHost } from "../shell/qsh";
 import { buildPreview } from "../lib/preview";
 import { display } from "../lib/fs";
+import { overlayNodes } from "./buffers";
 
 const ACC = "\x1b[38;2;53;208;186m";
 const AMB = "\x1b[38;2;245;184;76m";
@@ -230,10 +232,14 @@ function PreviewView({ visible }: { visible: boolean }) {
   const [rev, setRev] = useState(0);
 
   useEffect(() => {
-    const t = setTimeout(() => setDoc(buildPreview(nodes)), 160);
-    return () => clearTimeout(t);
+    if (!visible) return;
+    const rebuild = () => setDoc(buildPreview(overlayNodes(useStore.getState().nodes)));
+    const t = setTimeout(rebuild, 160);
+    // also pick up live (unsaved) editor buffers while the pane is open
+    const iv = setInterval(rebuild, 900);
+    return () => { clearTimeout(t); clearInterval(iv); };
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [fsVersion]);
+  }, [fsVersion, visible]);
 
   const hasIndex = useMemo(() => Object.keys(nodes).some((k) => /(^|\/)index\.html$/.test(k)), [nodes]);
 
@@ -271,11 +277,11 @@ function PreviewView({ visible }: { visible: boolean }) {
       <div className="absolute top-2 left-3 flex items-center gap-0.5 bg-bg1/90 border border-line rounded-md p-0.5">
         <IconBtn name="globe" title="Full width" size={13} active={width === "full"} onClick={() => setWidth("full")} />
         <IconBtn name="terminal" title="Mobile 375px" size={13} active={width === "mobile"} onClick={() => setWidth("mobile")} />
-        <IconBtn name="refresh" title="Re-render" size={13} onClick={() => { setDoc(buildPreview(useStore.getState().nodes)); setRev((r) => r + 1); }} />
+        <IconBtn name="refresh" title="Re-render" size={13} onClick={() => { setDoc(buildPreview(overlayNodes(useStore.getState().nodes))); setRev((r) => r + 1); }} />
         <IconBtn
           name="external" title="Open in new tab" size={13}
           onClick={() => {
-            const d = buildPreview(useStore.getState().nodes);
+            const d = buildPreview(overlayNodes(useStore.getState().nodes));
             if (!d) return;
             const url = URL.createObjectURL(new Blob([d.html], { type: "text/html" }));
             window.open(url, "_blank");
