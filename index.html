@@ -14,11 +14,69 @@
     />
     <style>
       html, body, #root { height: 100%; margin: 0; background: #07090e; }
-      body { -webkit-font-smoothing: antialiased; }
+      body { -webkit-font-smoothing: antialiased; color: #dce5f1; font-family: "IBM Plex Sans", system-ui, sans-serif; }
+      #q-splash {
+        position: fixed; inset: 0; display: flex; flex-direction: column; align-items: center; justify-content: center;
+        gap: 18px; background:
+          radial-gradient(900px 480px at 18% -10%, rgba(53,208,186,.12), transparent 60%),
+          radial-gradient(700px 420px at 88% 112%, rgba(245,184,76,.09), transparent 60%),
+          #07090e;
+      }
+      #q-splash .mark {
+        font-family: "Space Grotesk", sans-serif; font-weight: 700; font-size: 34px; letter-spacing: .22em;
+      }
+      #q-splash .mark b { color: #35d0ba; font-weight: 700; }
+      #q-splash .line { font-family: "JetBrains Mono", monospace; font-size: 12px; color: #5b6a82; }
+      #q-splash .line .cur { color: #35d0ba; animation: qblink 1s steps(1) infinite; }
+      #q-splash .bar { width: 190px; height: 3px; border-radius: 3px; background: #151d29; overflow: hidden; }
+      #q-splash .bar i {
+        display: block; height: 100%; width: 42%; border-radius: 3px; background: linear-gradient(90deg, #35d0ba, #f5b84c);
+        animation: qslide 1.15s cubic-bezier(.4,0,.4,1) infinite;
+      }
+      @keyframes qblink { 50% { opacity: 0; } }
+      @keyframes qslide { 0% { transform: translateX(-110%);} 100% { transform: translateX(300%);} }
     </style>
+    <script>
+      // Pre-bundle watchdog: if the app never mounts (asset 404, MIME error,
+      // CSP block, ancient browser), show a real diagnostic instead of black.
+      (function () {
+        var failed = [];
+        var cap = function (e) {
+          var t = e.target;
+          if (t && (t.tagName === "SCRIPT" || t.tagName === "LINK")) failed.push((t.src || t.href || "asset") + " failed to load");
+        };
+        window.addEventListener("error", cap, true);
+        window.addEventListener("error", function (e) { if (e && e.message) failed.push(e.message); });
+        window.addEventListener("unhandledrejection", function (e) { failed.push("promise: " + (e.reason && e.reason.message || e.reason)); });
+        setTimeout(function () {
+          var splash = document.getElementById("q-splash");
+          if (!splash) return; // React replaced the splash — the app mounted fine
+          var box = document.createElement("div");
+          box.style.cssText = "position:fixed;inset:0;display:grid;place-items:center;background:#07090e;z-index:9999;padding:24px";
+          box.innerHTML =
+            '<div style="max-width:560px;width:100%;border:1px solid #f2708066;background:#0b0f16;border-radius:14px;padding:22px;font-family:JetBrains Mono,monospace">' +
+            '<div style="font-family:Space Grotesk,sans-serif;font-weight:700;color:#f27080;letter-spacing:.06em;margin-bottom:10px">QLUES · STARTUP DIAGNOSTIC</div>' +
+            '<div style="font-size:12px;color:#8fa1b9;line-height:1.7">The app shell rendered but the IDE bundle never mounted.</div>' +
+            '<pre style="margin:12px 0;padding:12px;background:#07090e;border:1px solid #1d2634;border-radius:10px;font-size:11px;color:#dce5f1;white-space:pre-wrap;max-height:220px;overflow:auto">' +
+            (failed.length ? failed.slice(0, 8).join("\n") : "No resource errors captured. Open DevTools → Console for the exact exception.") +
+            "\n\nurl: " + location.href + "</pre>" +
+            '<button onclick="location.reload(true)" style="cursor:pointer;border:0;background:#35d0ba;color:#062a25;font:600 13px Space Grotesk,sans-serif;padding:10px 18px;border-radius:10px">Reload (cache-busted)</button>' +
+            " <span style=\"font-size:11px;color:#5b6a82\">If this persists, an older cached build is being served — hard refresh with Ctrl+Shift+R.</span>" +
+            "</div>";
+          if (splash) splash.remove();
+          document.body.appendChild(box);
+        }, 6500);
+      })();
+    </script>
   </head>
   <body>
-    <div id="root"></div>
+    <div id="root">
+      <div id="q-splash">
+        <div class="mark">QL<b>U</b>ES</div>
+        <div class="bar"><i></i></div>
+        <div class="line">guest@qlues:~$ booting workspace engine…<span class="cur">▍</span></div>
+      </div>
+    </div>
     <script type="module" src="/src/main.tsx"></script>
   </body>
 </html>

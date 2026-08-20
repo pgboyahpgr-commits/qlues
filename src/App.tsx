@@ -1,9 +1,11 @@
-import { useEffect } from "react";
+import { Suspense, lazy, useEffect } from "react";
 import { useStore } from "./store";
 import { TopBar } from "./ui/TopBar";
 import { Sidebar } from "./ui/Sidebar";
-import { EditorArea } from "./ui/EditorArea";
 import { BottomPanels } from "./ui/BottomPanels";
+
+// Monaco is ~1MB — keep it out of the critical path
+const EditorArea = lazy(() => import("./ui/EditorArea").then((m) => ({ default: m.EditorArea })));
 import { Chat } from "./ui/Chat";
 import { StatusBar } from "./ui/StatusBar";
 import { Toasts } from "./ui/bits";
@@ -56,7 +58,20 @@ export default function App() {
       <div className="flex-1 flex min-h-0">
         <Sidebar />
         <div className="flex-1 flex flex-col min-w-0">
-          <EditorArea />
+          <Suspense
+            fallback={
+              <div className="flex-1 grid place-items-center bg-bg1">
+                <div className="text-center anim-fade">
+                  <div className="font-display font-bold tracking-[0.22em] text-[17px] text-ink mb-3">
+                    QL<span className="text-acc">U</span>ES
+                  </div>
+                  <div className="font-mono text-[11px] text-ink3">loading editor engine…</div>
+                </div>
+              </div>
+            }
+          >
+            <EditorArea />
+          </Suspense>
           <BottomPanels />
         </div>
         {chatOpen && <Chat />}
